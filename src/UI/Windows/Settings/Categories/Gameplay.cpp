@@ -22,7 +22,8 @@ namespace GTS {
                       "- Grow: Slowly grow to your size limit.\n"
                       "- Shrink: Slowly shrink back to your natural scale.\n"
                       "- Combat Growth: Grow during combat and shrink outside of combat back to your natural scale.\n"
-                      "- Slow Combat Growth: Slowly grow during combat and retain any size gained.\n\n"
+                      "- Slow Combat Growth: Slowly grow during combat and retain any size gained.\n"
+                      "- Step Growth: Grow a little with every footstep, up to the Step Growth Limit.\n\n"
                       "Curses:\n"
                       "- Curse of Growth: You will continiously grow in size like \"Grow\" but in spurts of varying strength up until the specified scale limit which you can change below.\n"
                       "- Curse of the Giantess: You will rapidly grow to the specified size if you are smaller. Spells like \"Restore Size\" will not shrink you below this size.\n"
@@ -63,7 +64,8 @@ namespace GTS {
                     LActiveGamemode_t::kCurseOfGrowth,
                     LActiveGamemode_t::kCurseOfTheGiantess,
                     LActiveGamemode_t::kCurseOfDiminishing,
-                    LActiveGamemode_t::kSizeLocked
+                    LActiveGamemode_t::kSizeLocked,
+                    LActiveGamemode_t::kStepGrowth
 	            };
 	            return !hasPerk && std::ranges::contains(perkGated, val);
 	        },
@@ -94,7 +96,15 @@ namespace GTS {
 
             ImGui::Spacing();
 
-        	ImGuiEx::SliderF2("Grow/Shrink Rate", pTemp.at(0), 0.001f, 0.2f, T1, "%.3fx");
+            const bool StepMode = currentMode.value() == LActiveGamemode_t::kStepGrowth;
+
+            if (StepMode) {
+                ImGuiEx::SliderF("Growth Per Step", &a_Settings->fStepGrowthAmount, 0.001f, 0.1f, "Scale gained with each footstep.", "+%.3fx");
+                ImGuiEx::SliderF("Step Growth Limit", &a_Settings->fStepGrowthLimit, 1.1f, 50.0f, "Footsteps stop adding size at this scale.", "%.2fx");
+            }
+            else {
+                ImGuiEx::SliderF2("Grow/Shrink Rate", pTemp.at(0), 0.001f, 0.2f, T1, "%.3fx");
+            }
 
             if (UsesMultiplier) {
                 ImGuiEx::CheckBox("Multiply Rates", &a_Settings->bMultiplyGrowthrate, T4);

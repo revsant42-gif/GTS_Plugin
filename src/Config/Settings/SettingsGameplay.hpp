@@ -37,7 +37,8 @@ enum class LActiveGamemode_t : uint8_t {
     kCurseOfTheGiantess,
     kCurseOfDiminishing,
     kSizeLocked,
-    kLevelLocked
+    kLevelLocked,
+    kStepGrowth
 };
 
 //-------------------------------------------------------------------------------------------------------------------
@@ -157,6 +158,10 @@ struct GameplayActorSettings_t {
     float fScalePerLevel = 0.05f;
 	bool bUseGTSSkill = false;
     bool bLLShrinkBackDown = true;
+
+    // Step Growth
+    float fStepGrowthAmount = 0.01f;
+    float fStepGrowthLimit = 10.0f;
 
 };
 TOML_SERIALIZABLE(GameplayActorSettings_t);

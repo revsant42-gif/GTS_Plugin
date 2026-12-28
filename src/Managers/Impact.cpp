@@ -5,6 +5,7 @@
 
 #include "Managers/GTSSizeManager.hpp"
 #include "Managers/ModEvent.hpp"
+#include "Managers/GameMode/GameModeManager.hpp"
 
 #include "Config/Config.hpp"
 
@@ -239,6 +240,12 @@ namespace GTS {
 				ModEventManager::GetSingleton().m_onfootstep.SendEvent(actor, tag);
 
 				auto kind = get_foot_kind(actor, tag);
+
+				// Step Growth game mode. Scuff events are skipped so one step is not counted twice.
+				const bool IsStep = kind == FootEvent::Left || kind == FootEvent::Right || kind == FootEvent::Front || kind == FootEvent::Back;
+				if (IsStep && tag.find("Scuff") == std::string::npos) {
+					GameModeManager::OnFootstep(actor);
+				}
 
 				if (CanDoImpact(actor, kind)) { // Prevents earrape and effect spam from followers when they're large
 					float launch = 1.0f;

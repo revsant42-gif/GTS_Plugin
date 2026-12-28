@@ -488,7 +488,56 @@ namespace GTS {
 					LevelLocked(a_Actor, TargetScale, MaxScale);
 					break;
 				}
+
+				case LActiveGamemode_t::kStepGrowth: 
+				{
+					// Driven by footsteps, see OnFootstep()
+					return;
+				}
 			}
+		}
+	}
+
+	void GameModeManager::OnFootstep(Actor* a_Actor)  {
+
+		GTS_PROFILE_SCOPE("GameModeManager: OnFootstep");
+
+		if (!a_Actor || !State::Live()) {
+			return;
+		}
+
+		const bool IsPlayer = a_Actor->IsPlayerRef();
+		if (!IsPlayer && !IsTeammate(a_Actor)) {
+			return;
+		}
+
+		// Same conditions the other game modes run under
+		if (Runtime::GetStage(Runtime::QUST.GTSQuestProgression) <= 100 || Config::Balance.bBalanceMode) {
+			return;
+		}
+
+		const auto& Actor_Settings = IsPlayer ? Config::Gameplay.GamemodePlayer : Config::Gameplay.GamemodeFollower;
+		if (StringToEnum<LActiveGamemode_t>(Actor_Settings.sGameMode) != LActiveGamemode_t::kStepGrowth) {
+			return;
+		}
+
+		if (TinyCalamityActive(a_Actor) || !IsFemale(a_Actor, true) || !Runtime::HasPerkTeam(a_Actor, Runtime::PERK.GTSPerkColossalGrowth)) {
+			return;
+		}
+
+		float Amount = Actor_Settings.fStepGrowthAmount;
+		if (Actor_Settings.bMultiplyGrowthrate) {
+			Amount *= clamp(get_visual_scale(a_Actor) * 0.25f, 1.0f, 10.0f);
+		}
+
+		const float TargetScale = get_target_scale(a_Actor);
+		const float Limit = std::min(get_max_scale(a_Actor), Actor_Settings.fStepGrowthLimit);
+
+		if (TargetScale + Amount < Limit) {
+			update_target_scale(a_Actor, Amount, SizeEffectType::kGrow);
+		}
+		else if (TargetScale < Limit) {
+			set_target_scale(a_Actor, Limit);
 		}
 	}
 

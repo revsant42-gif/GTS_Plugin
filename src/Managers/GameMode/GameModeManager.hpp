@@ -13,5 +13,6 @@ namespace GTS {
 		public:
 		static void ApplyGameMode(Actor* a_Actor, const LActiveGamemode_t& a_SelectedGameMode, const float& a_GrowthRate, const float& a_ShrinkRate);
 		static void GameMode(Actor* actor);
+		static void OnFootstep(Actor* a_Actor);
 	};
 }
