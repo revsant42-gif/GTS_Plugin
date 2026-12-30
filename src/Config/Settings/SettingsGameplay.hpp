@@ -38,7 +38,9 @@ enum class LActiveGamemode_t : uint8_t {
     kCurseOfDiminishing,
     kSizeLocked,
     kLevelLocked,
-    kStepGrowth
+    kStepGrowth,
+    kSleepGrowth,
+    kDreamGrowth
 };
 
 //-------------------------------------------------------------------------------------------------------------------
@@ -162,6 +164,17 @@ struct GameplayActorSettings_t {
     // Step Growth
     float fStepGrowthAmount = 0.01f;
     float fStepGrowthLimit = 10.0f;
+    bool bStepGrowthNoLimit = true;
+
+    // Sleep Growth (never has a limit)
+    float fSleepGrowthPerHour = 0.25f;
+
+    // Dream Growth (followers only, while they are asleep)
+    float fDreamGrowthPerSecond = 0.005f;
+    float fDreamGrowthLimit = 10.0f;
+    bool bDreamGrowthNoLimit = true;
+    float fDreamMoanMinDelay = 6.0f;
+    float fDreamMoanMaxDelay = 20.0f;
 
 };
 TOML_SERIALIZABLE(GameplayActorSettings_t);

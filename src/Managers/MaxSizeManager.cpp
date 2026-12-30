@@ -1,6 +1,7 @@
 #include "Managers/MaxSizeManager.hpp"
 #include "Config/Config.hpp"
 #include "Utils/Actions/ButtCrushUtils.hpp"
+#include "Managers/GameMode/GameModeManager.hpp"
 
 using namespace GTS;
 
@@ -177,6 +178,11 @@ namespace GTS {
 		}
 
 		Ench_Potions_ApplyBonuses(a_actor, TotalLimit); // Apply after size override, else Butt Crush growth won't be able to surpass size limit for example
+
+		// Unlimited growth game modes. A large finite number, so the size math stays valid.
+		if (GameModeManager::HasNoSizeLimit(a_actor)) {
+			TotalLimit = 1000000.0f;
+		}
 
 		if (get_max_scale(a_actor) < TotalLimit + Endless || get_max_scale(a_actor) > TotalLimit + Endless) {
 			set_max_scale(a_actor, TotalLimit);

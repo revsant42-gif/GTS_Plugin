@@ -1,4 +1,9 @@
 #include "Systems/Events/GameEvents.hpp"
+#include "Managers/GameMode/GameModeManager.hpp"
+
+namespace {
+	float SleepStartHours = -1.0f; // Game time when the sleep/wait menu opened
+}
 
 namespace GTS {
 
@@ -16,6 +21,7 @@ namespace GTS {
 			event_sources->AddEventSink<TESResetEvent>(this);
 			event_sources->AddEventSink<TESDeathEvent>(this);
 			event_sources->AddEventSink<TESFurnitureEvent>(this); 
+			event_sources->AddEventSink<TESSleepStopEvent>(this);
 		}
 
 
@@ -83,6 +89,12 @@ namespace GTS {
             State::SetInGame(!a_event->opening);
         }
 
+        if (a_event->menuName == RE::SleepWaitMenu::MENU_NAME && a_event->opening) {
+            if (const auto calendar = RE::Calendar::GetSingleton()) {
+                SleepStartHours = calendar->GetHoursPassed();
+            }
+        }
+
         EventDispatcher::DoMenuChange(a_event);
     }
 
@@ -96,6 +108,15 @@ namespace GTS {
 
 	BSEventNotifyControl GameEvents::ProcessEvent(const TESDeathEvent* a_event, BSTEventSource<TESDeathEvent>* a_eventSource) {
 		if (a_event) EventDispatcher::DoGameDeathEvent(a_event);
+		return RE::BSEventNotifyControl::kContinue;
+	}
+
+	BSEventNotifyControl GameEvents::ProcessEvent(const TESSleepStopEvent* a_event, BSTEventSource<TESSleepStopEvent>* a_eventSource) {
+		const auto calendar = RE::Calendar::GetSingleton();
+		if (a_event && calendar && SleepStartHours >= 0.0f) {
+			GameModeManager::OnSleep(calendar->GetHoursPassed() - SleepStartHours);
+			SleepStartHours = -1.0f;
+		}
 		return RE::BSEventNotifyControl::kContinue;
 	}
 }

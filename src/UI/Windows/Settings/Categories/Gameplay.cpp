@@ -23,7 +23,9 @@ namespace GTS {
                       "- Shrink: Slowly shrink back to your natural scale.\n"
                       "- Combat Growth: Grow during combat and shrink outside of combat back to your natural scale.\n"
                       "- Slow Combat Growth: Slowly grow during combat and retain any size gained.\n"
-                      "- Step Growth: Grow a little with every footstep, up to the Step Growth Limit.\n\n"
+                      "- Step Growth: Grow a little with every footstep, up to the Step Growth Limit, or forever with No Limit.\n"
+                      "- Sleep Growth: Grow for every hour the player sleeps. Has no size limit.\n"
+                      "- Dream Growth: Followers only. Grow while asleep, with moans at random intervals.\n\n"
                       "Curses:\n"
                       "- Curse of Growth: You will continiously grow in size like \"Grow\" but in spurts of varying strength up until the specified scale limit which you can change below.\n"
                       "- Curse of the Giantess: You will rapidly grow to the specified size if you are smaller. Spells like \"Restore Size\" will not shrink you below this size.\n"
@@ -65,11 +67,15 @@ namespace GTS {
                     LActiveGamemode_t::kCurseOfTheGiantess,
                     LActiveGamemode_t::kCurseOfDiminishing,
                     LActiveGamemode_t::kSizeLocked,
-                    LActiveGamemode_t::kStepGrowth
+                    LActiveGamemode_t::kStepGrowth,
+                    LActiveGamemode_t::kSleepGrowth,
+                    LActiveGamemode_t::kDreamGrowth
 	            };
 	            return !hasPerk && std::ranges::contains(perkGated, val);
 	        },
-	        nullptr,  // nothing hidden
+	        [a_isPlayer](LActiveGamemode_t val) {
+	            return a_isPlayer && val == LActiveGamemode_t::kDreamGrowth; // Followers only
+	        },
 	        T0
         );
 
@@ -100,7 +106,22 @@ namespace GTS {
 
             if (StepMode) {
                 ImGuiEx::SliderF("Growth Per Step", &a_Settings->fStepGrowthAmount, 0.001f, 0.1f, "Scale gained with each footstep.", "+%.3fx");
+                ImGuiEx::CheckBox("No Limit", &a_Settings->bStepGrowthNoLimit, "Keep growing forever. Ignores the Step Growth Limit and your maximum size.");
+                ImGui::BeginDisabled(a_Settings->bStepGrowthNoLimit);
                 ImGuiEx::SliderF("Step Growth Limit", &a_Settings->fStepGrowthLimit, 1.1f, 50.0f, "Footsteps stop adding size at this scale.", "%.2fx");
+                ImGui::EndDisabled();
+            }
+            else if (currentMode.value() == LActiveGamemode_t::kDreamGrowth) {
+                ImGuiEx::SliderF("Growth Per Second", &a_Settings->fDreamGrowthPerSecond, 0.001f, 0.1f, "Scale gained each second while asleep.", "+%.3fx");
+                ImGuiEx::CheckBox("No Limit", &a_Settings->bDreamGrowthNoLimit, "Keep growing for as long as she sleeps.");
+                ImGui::BeginDisabled(a_Settings->bDreamGrowthNoLimit);
+                ImGuiEx::SliderF("Dream Growth Limit", &a_Settings->fDreamGrowthLimit, 1.1f, 50.0f, "Growth stops at this scale.", "%.2fx");
+                ImGui::EndDisabled();
+                ImGuiEx::SliderF("Shortest Moan Gap", &a_Settings->fDreamMoanMinDelay, 2.0f, 60.0f, "Fewest seconds between moans.", "%.0f s");
+                ImGuiEx::SliderF("Longest Moan Gap", &a_Settings->fDreamMoanMaxDelay, 2.0f, 120.0f, "Most seconds between moans.", "%.0f s");
+            }
+            else if (currentMode.value() == LActiveGamemode_t::kSleepGrowth) {
+                ImGuiEx::SliderF("Growth Per Hour Slept", &a_Settings->fSleepGrowthPerHour, 0.01f, 5.0f, "Scale gained for each hour the player sleeps. There is no size limit.", "+%.2fx");
             }
             else {
                 ImGuiEx::SliderF2("Grow/Shrink Rate", pTemp.at(0), 0.001f, 0.2f, T1, "%.3fx");

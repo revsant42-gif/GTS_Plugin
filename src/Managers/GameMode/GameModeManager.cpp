@@ -3,6 +3,7 @@
 #include "Managers/Animation/Utils/AnimationUtils.hpp"
 #include "Managers/GTSSizeManager.hpp"
 #include "Managers/Rumble.hpp"
+#include "Managers/MaxSizeManager.hpp"
 
 #include "Managers/Audio/MoansLaughs.hpp"
 
@@ -12,6 +13,68 @@ namespace {
 
 	constexpr float kScaleEpsilon = 0.02f;
 	constexpr float EPS = 1e-7f;
+
+	// Settings of a player or follower who currently qualifies for game modes, otherwise nullptr
+	const GameplayActorSettings_t* GetGrowthSettings(RE::Actor* a_Actor) {
+		if (!a_Actor) {
+			return nullptr;
+		}
+
+		const bool IsPlayer = a_Actor->IsPlayerRef();
+		if (!IsPlayer && !IsTeammate(a_Actor)) {
+			return nullptr;
+		}
+
+		if (Runtime::GetStage(Runtime::QUST.GTSQuestProgression) <= 100 || Config::Balance.bBalanceMode) {
+			return nullptr;
+		}
+
+		if (a_Actor->IsChild() || !IsFemale(a_Actor, true) || !Runtime::HasPerkTeam(a_Actor, Runtime::PERK.GTSPerkColossalGrowth)) {
+			return nullptr;
+		}
+
+		return IsPlayer ? &Config::Gameplay.GamemodePlayer : &Config::Gameplay.GamemodeFollower;
+	}
+
+	// ---------- Dream Growth
+
+	void DreamGrowth(RE::Actor* a_Actor) {
+		static std::unordered_map<RE::FormID, double> NextMoan;
+
+		const auto Actor_Settings = GetGrowthSettings(a_Actor);
+		if (!Actor_Settings || a_Actor->IsPlayerRef() ||
+			a_Actor->AsActorState()->GetSitSleepState() != RE::SIT_SLEEP_STATE::kIsSleeping) {
+			if (a_Actor) {
+				NextMoan.erase(a_Actor->formID);
+			}
+			return;
+		}
+
+		const float Amount = Actor_Settings->fDreamGrowthPerSecond * Time::WorldTimeDelta();
+		const float TargetScale = get_target_scale(a_Actor);
+		const float Limit = Actor_Settings->bDreamGrowthNoLimit ? get_max_scale(a_Actor) : std::min(get_max_scale(a_Actor), Actor_Settings->fDreamGrowthLimit);
+
+		if (TargetScale >= Limit) {
+			return;
+		}
+
+		if (TargetScale + Amount < Limit) {
+			update_target_scale(a_Actor, Amount, SizeEffectType::kGrow);
+		}
+		else {
+			set_target_scale(a_Actor, Limit);
+		}
+
+		const double Now = Time::WorldTimeElapsed();
+		const float MinDelay = Actor_Settings->fDreamMoanMinDelay;
+		const float MaxDelay = std::max(MinDelay, Actor_Settings->fDreamMoanMaxDelay);
+		const auto [Entry, IsNew] = NextMoan.try_emplace(a_Actor->formID, Now + RandomFloat(MinDelay, MaxDelay));
+
+		if (!IsNew && Now >= Entry->second) {
+			Sound_PlayMoans(a_Actor, 1.0f, 0.14f, EmotionTriggerSource::Growth);
+			Entry->second = Now + RandomFloat(MinDelay, MaxDelay);
+		}
+	}
 
 	float GetShrinkPenalty(float size) {
 		// https://www.desmos.com/calculator/pqgliwxzi2
@@ -494,6 +557,18 @@ namespace GTS {
 					// Driven by footsteps, see OnFootstep()
 					return;
 				}
+
+				case LActiveGamemode_t::kSleepGrowth: 
+				{
+					// Driven by sleeping, see OnSleep()
+					return;
+				}
+
+				case LActiveGamemode_t::kDreamGrowth: 
+				{
+					DreamGrowth(a_Actor);
+					return;
+				}
 			}
 		}
 	}
@@ -502,36 +577,26 @@ namespace GTS {
 
 		GTS_PROFILE_SCOPE("GameModeManager: OnFootstep");
 
-		if (!a_Actor || !State::Live()) {
+		if (!State::Live()) {
 			return;
 		}
 
-		const bool IsPlayer = a_Actor->IsPlayerRef();
-		if (!IsPlayer && !IsTeammate(a_Actor)) {
+		const auto Actor_Settings = GetGrowthSettings(a_Actor);
+		if (!Actor_Settings || TinyCalamityActive(a_Actor)) {
 			return;
 		}
 
-		// Same conditions the other game modes run under
-		if (Runtime::GetStage(Runtime::QUST.GTSQuestProgression) <= 100 || Config::Balance.bBalanceMode) {
+		if (StringToEnum<LActiveGamemode_t>(Actor_Settings->sGameMode) != LActiveGamemode_t::kStepGrowth) {
 			return;
 		}
 
-		const auto& Actor_Settings = IsPlayer ? Config::Gameplay.GamemodePlayer : Config::Gameplay.GamemodeFollower;
-		if (StringToEnum<LActiveGamemode_t>(Actor_Settings.sGameMode) != LActiveGamemode_t::kStepGrowth) {
-			return;
-		}
-
-		if (TinyCalamityActive(a_Actor) || !IsFemale(a_Actor, true) || !Runtime::HasPerkTeam(a_Actor, Runtime::PERK.GTSPerkColossalGrowth)) {
-			return;
-		}
-
-		float Amount = Actor_Settings.fStepGrowthAmount;
-		if (Actor_Settings.bMultiplyGrowthrate) {
+		float Amount = Actor_Settings->fStepGrowthAmount;
+		if (Actor_Settings->bMultiplyGrowthrate) {
 			Amount *= clamp(get_visual_scale(a_Actor) * 0.25f, 1.0f, 10.0f);
 		}
 
 		const float TargetScale = get_target_scale(a_Actor);
-		const float Limit = std::min(get_max_scale(a_Actor), Actor_Settings.fStepGrowthLimit);
+		const float Limit = Actor_Settings->bStepGrowthNoLimit ? get_max_scale(a_Actor) : std::min(get_max_scale(a_Actor), Actor_Settings->fStepGrowthLimit);
 
 		if (TargetScale + Amount < Limit) {
 			update_target_scale(a_Actor, Amount, SizeEffectType::kGrow);
@@ -539,6 +604,48 @@ namespace GTS {
 		else if (TargetScale < Limit) {
 			set_target_scale(a_Actor, Limit);
 		}
+	}
+
+	void GameModeManager::OnSleep(float a_Hours)  {
+
+		GTS_PROFILE_SCOPE("GameModeManager: OnSleep");
+
+		if (a_Hours <= 0.0f) {
+			return;
+		}
+
+		std::vector<Actor*> Actors = FindTeammates();
+		if (Actor* Player = PlayerCharacter::GetSingleton(); Player && !std::ranges::contains(Actors, Player)) {
+			Actors.push_back(Player);
+		}
+
+		for (auto actor : Actors) {
+
+			const auto Actor_Settings = GetGrowthSettings(actor);
+			if (!Actor_Settings || StringToEnum<LActiveGamemode_t>(Actor_Settings->sGameMode) != LActiveGamemode_t::kSleepGrowth) {
+				continue;
+			}
+
+			float Amount = Actor_Settings->fSleepGrowthPerHour * a_Hours;
+			if (Actor_Settings->bMultiplyGrowthrate) {
+				Amount *= clamp(get_visual_scale(actor) * 0.25f, 1.0f, 10.0f);
+			}
+
+			UpdateMaxScale(actor); // Make sure the limit is lifted before growing
+			update_target_scale(actor, Amount, SizeEffectType::kGrow);
+		}
+	}
+
+	bool GameModeManager::HasNoSizeLimit(Actor* a_Actor)  {
+
+		const auto Actor_Settings = GetGrowthSettings(a_Actor);
+		if (!Actor_Settings) {
+			return false;
+		}
+
+		const auto Mode = StringToEnum<LActiveGamemode_t>(Actor_Settings->sGameMode);
+		return Mode == LActiveGamemode_t::kSleepGrowth || (Mode == LActiveGamemode_t::kStepGrowth && Actor_Settings->bStepGrowthNoLimit) ||
+			(Mode == LActiveGamemode_t::kDreamGrowth && !a_Actor->IsPlayerRef() && Actor_Settings->bDreamGrowthNoLimit);
 	}
 
 	void GameModeManager::GameMode(Actor* actor)  {

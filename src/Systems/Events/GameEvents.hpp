@@ -12,7 +12,8 @@ namespace GTS {
 		public BSTEventSink<TESTrackedStatsEvent>,
 		public BSTEventSink<MenuOpenCloseEvent>,
 		public BSTEventSink<TESFurnitureEvent>,
-		public BSTEventSink<TESDeathEvent> {
+		public BSTEventSink<TESDeathEvent>,
+		public BSTEventSink<TESSleepStopEvent> {
 
 		public:
 		virtual std::string DebugName() override;
@@ -27,5 +28,6 @@ namespace GTS {
 		virtual BSEventNotifyControl ProcessEvent(const MenuOpenCloseEvent* a_event, BSTEventSource<MenuOpenCloseEvent>* a_eventSource) override;
 		virtual BSEventNotifyControl ProcessEvent(const TESFurnitureEvent* a_event, BSTEventSource<TESFurnitureEvent>* a_eventSource) override;
 		virtual BSEventNotifyControl ProcessEvent(const TESDeathEvent* a_event, BSTEventSource<TESDeathEvent>* a_eventSource) override;
+		virtual BSEventNotifyControl ProcessEvent(const TESSleepStopEvent* a_event, BSTEventSource<TESSleepStopEvent>* a_eventSource) override;
 	};
 }
