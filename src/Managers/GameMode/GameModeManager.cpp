@@ -4,6 +4,7 @@
 #include "Managers/GTSSizeManager.hpp"
 #include "Managers/Rumble.hpp"
 #include "Managers/MaxSizeManager.hpp"
+#include "Managers/Morphs/MorphManager.hpp"
 
 #include "Managers/Audio/MoansLaughs.hpp"
 
@@ -73,6 +74,41 @@ namespace {
 		if (!IsNew && Now >= Entry->second) {
 			Sound_PlayMoans(a_Actor, 1.0f, 0.14f, EmotionTriggerSource::Growth);
 			Entry->second = Now + RandomFloat(MinDelay, MaxDelay);
+		}
+	}
+
+	// ---------- Feast Growth
+
+	std::unordered_map<RE::FormID, float> PendingServings;
+
+	void FeastGrowth(RE::Actor* a_Actor) {
+		const auto Entry = PendingServings.find(a_Actor->formID);
+		if (Entry == PendingServings.end()) {
+			return;
+		}
+
+		const auto Actor_Settings = GetGrowthSettings(a_Actor);
+		if (!Actor_Settings) {
+			return;
+		}
+
+		// Part of a serving to digest this frame
+		const float Part = std::min(Entry->second, Time::WorldTimeDelta() / std::max(1.0f, Actor_Settings->fFeastDuration));
+		Entry->second -= Part;
+
+		update_target_scale(a_Actor, Actor_Settings->fFeastHeightPerItem * Part, SizeEffectType::kGrow);
+
+		if (const auto Data = Persistent::GetActorData(a_Actor)) {
+			const float Limit = Actor_Settings->fFeastMorphLimit;
+			const float Breasts = std::min(Actor_Settings->fFeastBreastsPerItem * Part, std::max(0.0f, Limit - Data->fBreastsScale));
+			const float Belly = std::min(Actor_Settings->fFeastBellyPerItem * Part, std::max(0.0f, Limit - Data->fBellyScale));
+
+			MorphManager::AlterMorph(a_Actor, MorphManager::kBreasts, MorphManager::kModify, Breasts, MorphManager::kGradual, 1.0f);
+			MorphManager::AlterMorph(a_Actor, MorphManager::kBelly, MorphManager::kModify, Belly, MorphManager::kGradual, 1.0f);
+		}
+
+		if (Entry->second <= 0.0f) {
+			PendingServings.erase(Entry);
 		}
 	}
 
@@ -569,6 +605,12 @@ namespace GTS {
 					DreamGrowth(a_Actor);
 					return;
 				}
+
+				case LActiveGamemode_t::kFeastGrowth: 
+				{
+					FeastGrowth(a_Actor);
+					return;
+				}
 			}
 		}
 	}
@@ -646,6 +688,19 @@ namespace GTS {
 		const auto Mode = StringToEnum<LActiveGamemode_t>(Actor_Settings->sGameMode);
 		return Mode == LActiveGamemode_t::kSleepGrowth || (Mode == LActiveGamemode_t::kStepGrowth && Actor_Settings->bStepGrowthNoLimit) ||
 			(Mode == LActiveGamemode_t::kDreamGrowth && !a_Actor->IsPlayerRef() && Actor_Settings->bDreamGrowthNoLimit);
+	}
+
+	bool GameModeManager::KeepsMorphs(Actor* a_Actor)  {
+
+		const auto Actor_Settings = GetGrowthSettings(a_Actor);
+		return Actor_Settings && StringToEnum<LActiveGamemode_t>(Actor_Settings->sGameMode) == LActiveGamemode_t::kFeastGrowth;
+	}
+
+	void GameModeManager::OnConsume(Actor* a_Actor)  {
+
+		if (KeepsMorphs(a_Actor)) {
+			PendingServings[a_Actor->formID] += 1.0f;
+		}
 	}
 
 	void GameModeManager::GameMode(Actor* actor)  {

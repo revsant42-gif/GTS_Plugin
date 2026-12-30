@@ -40,7 +40,8 @@ enum class LActiveGamemode_t : uint8_t {
     kLevelLocked,
     kStepGrowth,
     kSleepGrowth,
-    kDreamGrowth
+    kDreamGrowth,
+    kFeastGrowth
 };
 
 //-------------------------------------------------------------------------------------------------------------------
@@ -175,6 +176,13 @@ struct GameplayActorSettings_t {
     bool bDreamGrowthNoLimit = true;
     float fDreamMoanMinDelay = 6.0f;
     float fDreamMoanMaxDelay = 20.0f;
+
+    // Feast Growth (eating and drinking). Amounts are per item consumed
+    float fFeastHeightPerItem = 0.05f;
+    float fFeastBreastsPerItem = 0.2f;
+    float fFeastBellyPerItem = 0.2f;
+    float fFeastMorphLimit = 10.0f;
+    float fFeastDuration = 20.0f;
 
 };
 TOML_SERIALIZABLE(GameplayActorSettings_t);

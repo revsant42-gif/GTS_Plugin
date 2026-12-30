@@ -16,5 +16,7 @@ namespace GTS {
 		static void OnFootstep(Actor* a_Actor);
 		static void OnSleep(float a_Hours);
 		static bool HasNoSizeLimit(Actor* a_Actor);
+		static void OnConsume(Actor* a_Actor);
+		static bool KeepsMorphs(Actor* a_Actor);
 	};
 }

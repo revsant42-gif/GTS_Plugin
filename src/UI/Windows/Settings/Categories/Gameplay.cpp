@@ -25,7 +25,8 @@ namespace GTS {
                       "- Slow Combat Growth: Slowly grow during combat and retain any size gained.\n"
                       "- Step Growth: Grow a little with every footstep, up to the Step Growth Limit, or forever with No Limit.\n"
                       "- Sleep Growth: Grow for every hour the player sleeps. Has no size limit.\n"
-                      "- Dream Growth: Followers only. Grow while asleep, with moans at random intervals.\n\n"
+                      "- Dream Growth: Followers only. Grow while asleep, with moans at random intervals.\n"
+                      "- Feast Growth: Eating or drinking makes her slowly grow taller, with larger breasts and belly.\n\n"
                       "Curses:\n"
                       "- Curse of Growth: You will continiously grow in size like \"Grow\" but in spurts of varying strength up until the specified scale limit which you can change below.\n"
                       "- Curse of the Giantess: You will rapidly grow to the specified size if you are smaller. Spells like \"Restore Size\" will not shrink you below this size.\n"
@@ -69,7 +70,8 @@ namespace GTS {
                     LActiveGamemode_t::kSizeLocked,
                     LActiveGamemode_t::kStepGrowth,
                     LActiveGamemode_t::kSleepGrowth,
-                    LActiveGamemode_t::kDreamGrowth
+                    LActiveGamemode_t::kDreamGrowth,
+                    LActiveGamemode_t::kFeastGrowth
 	            };
 	            return !hasPerk && std::ranges::contains(perkGated, val);
 	        },
@@ -119,6 +121,13 @@ namespace GTS {
                 ImGui::EndDisabled();
                 ImGuiEx::SliderF("Shortest Moan Gap", &a_Settings->fDreamMoanMinDelay, 2.0f, 60.0f, "Fewest seconds between moans.", "%.0f s");
                 ImGuiEx::SliderF("Longest Moan Gap", &a_Settings->fDreamMoanMaxDelay, 2.0f, 120.0f, "Most seconds between moans.", "%.0f s");
+            }
+            else if (currentMode.value() == LActiveGamemode_t::kFeastGrowth) {
+                ImGuiEx::SliderF("Height Per Item", &a_Settings->fFeastHeightPerItem, 0.0f, 1.0f, "Scale gained for each food or drink.", "+%.2fx");
+                ImGuiEx::SliderF("Breasts Per Item", &a_Settings->fFeastBreastsPerItem, 0.0f, 1.0f, "Breast morph gained for each food or drink.", "+%.2f");
+                ImGuiEx::SliderF("Belly Per Item", &a_Settings->fFeastBellyPerItem, 0.0f, 1.0f, "Belly morph gained for each food or drink.", "+%.2f");
+                ImGuiEx::SliderF("Breast/Belly Limit", &a_Settings->fFeastMorphLimit, 1.0f, 50.0f, "Breasts and belly stop growing here.", "%.1f");
+                ImGuiEx::SliderF("Growth Time", &a_Settings->fFeastDuration, 1.0f, 120.0f, "Seconds each item takes to take effect.", "%.0f s");
             }
             else if (currentMode.value() == LActiveGamemode_t::kSleepGrowth) {
                 ImGuiEx::SliderF("Growth Per Hour Slept", &a_Settings->fSleepGrowthPerHour, 0.01f, 5.0f, "Scale gained for each hour the player sleeps. There is no size limit.", "+%.2fx");

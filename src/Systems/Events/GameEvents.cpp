@@ -64,6 +64,12 @@ namespace GTS {
 		if (evn) {
 			if (auto* actor = TESForm::LookupByID<Actor>(evn->actor->formID)) {
 				EventDispatcher::DoActorEquip(actor);
+
+				// Food and drink arrive as equip events
+				const auto item = TESForm::LookupByID<RE::AlchemyItem>(evn->baseObject);
+				if (evn->equipped && item && !item->IsPoison()) {
+					GameModeManager::OnConsume(actor);
+				}
 			}
 		}
 		return BSEventNotifyControl::kContinue;

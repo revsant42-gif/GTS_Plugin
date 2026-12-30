@@ -1,6 +1,7 @@
 #include "Managers/Morphs/MorphManager.hpp"
 #include "API/Racemenu.hpp"
 #include "Config/Config.hpp"
+#include "Managers/GameMode/GameModeManager.hpp"
 
 namespace GTS {
 
@@ -60,8 +61,11 @@ namespace GTS {
 		constexpr float& EPS = Config::Gameplay.ActionSettings.fMorphEPS;
 		bool needsUpdate = false;
 
+		// Feast Growth keeps what she has gained while the mode is selected
+		const bool keepMorphs = GameModeManager::KeepsMorphs(a_actor);
+
 		// Apply breast shrinking over time if enabled
-		if (Config::Gameplay.ActionSettings.bShrinkBreastsOverTime && persistentData->fBreastsScale > 0.0f) {
+		if (Config::Gameplay.ActionSettings.bShrinkBreastsOverTime && !keepMorphs && persistentData->fBreastsScale > 0.0f) {
 			const float shrinkAmount = Config::Gameplay.ActionSettings.fBreastShrinkRate * deltaTime;
 			persistentData->fBreastsScale = std::max(0.0f, persistentData->fBreastsScale - shrinkAmount);
 			transientData->CurrentBreastsScale = std::max(0.0f, transientData->CurrentBreastsScale - shrinkAmount);
@@ -94,7 +98,7 @@ namespace GTS {
 		}
 
 		// Apply belly shrinking used as a fallback 
-		if (Config::Gameplay.ActionSettings.bShrinkBellyOverTime && persistentData->fBellyScale > 0.0f) {
+		if (Config::Gameplay.ActionSettings.bShrinkBellyOverTime && !keepMorphs && persistentData->fBellyScale > 0.0f) {
 			const float shrinkAmount = Config::Gameplay.ActionSettings.fBellyShrinkRate * deltaTime;
 			persistentData->fBellyScale = std::max(0.0f, persistentData->fBellyScale - shrinkAmount);
 			transientData->CurrentBellyScale = std::max(0.0f, transientData->CurrentBellyScale - shrinkAmount);
