@@ -1,6 +1,7 @@
 
 #include "Hooks/Actor/BSAnimationGraph.hpp"
 #include "Hooks/Util/HookUtil.hpp"
+#include "Managers/GameMode/GameModeManager.hpp"
 
 namespace Hooks {
 
@@ -18,6 +19,7 @@ namespace Hooks {
 					Actor* actor = static_cast<Actor*>(a_this);
 					if (actor) {
 						EventDispatcher::DoActorAnimEvent(actor, a_event.tag, a_event.payload);
+						GTS::GameModeManager::OnAnimEvent(actor, a_event.tag.c_str(), a_event.payload.c_str());
 					}
 				}
 

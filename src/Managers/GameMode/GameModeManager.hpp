@@ -17,6 +17,7 @@ namespace GTS {
 		static void OnSleep(float a_Hours);
 		static bool HasNoSizeLimit(Actor* a_Actor);
 		static void OnConsume(Actor* a_Actor);
+		static void OnAnimEvent(Actor* a_Actor, const std::string& a_Tag, const std::string& a_Payload);
 		static bool KeepsMorphs(Actor* a_Actor);
 	};
 }

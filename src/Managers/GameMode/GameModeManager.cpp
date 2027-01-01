@@ -80,8 +80,24 @@ namespace {
 	// ---------- Feast Growth
 
 	std::unordered_map<RE::FormID, float> PendingServings;
+	std::unordered_map<RE::FormID, double> LastServing;
+	std::mutex ServingLock; // Animation events may arrive off the main thread
+
+	// Minimum seconds between servings counted from animations
+	constexpr double AnimServingCooldown = 30.0;
+
+	bool LooksLikeEatingOrDrinking(std::string a_Text) {
+		std::ranges::transform(a_Text, a_Text.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+		for (const auto Word : { "drink", "eating", "mug", "tankard", "goblet", "bread", "soup", "food" }) {
+			if (a_Text.find(Word) != std::string::npos) {
+				return true;
+			}
+		}
+		return false;
+	}
 
 	void FeastGrowth(RE::Actor* a_Actor) {
+		const std::scoped_lock Lock(ServingLock);
 		const auto Entry = PendingServings.find(a_Actor->formID);
 		if (Entry == PendingServings.end()) {
 			return;
@@ -698,9 +714,40 @@ namespace GTS {
 
 	void GameModeManager::OnConsume(Actor* a_Actor)  {
 
-		if (KeepsMorphs(a_Actor)) {
+		if (!a_Actor->IsChild() && KeepsMorphs(a_Actor)) {
+			const std::scoped_lock Lock(ServingLock);
 			PendingServings[a_Actor->formID] += 1.0f;
+			LastServing[a_Actor->formID] = Time::WorldTimeElapsed();
 		}
+	}
+
+	void GameModeManager::OnAnimEvent(Actor* a_Actor, const std::string& a_Tag, const std::string& a_Payload)  {
+
+		if (a_Actor->IsChild() || !KeepsMorphs(a_Actor)) {
+			return;
+		}
+
+		// Shows which events the game fires while she eats or drinks
+		if (!a_Tag.starts_with("Foot")) {
+			logger::info("[FeastAnim] {:08X} tag='{}' payload='{}'", a_Actor->formID, a_Tag, a_Payload);
+		}
+
+		if (!LooksLikeEatingOrDrinking(a_Tag) && !LooksLikeEatingOrDrinking(a_Payload)) {
+			return;
+		}
+
+		const std::scoped_lock Lock(ServingLock);
+		const double Now = Time::WorldTimeElapsed();
+		const auto [Entry, IsNew] = LastServing.try_emplace(a_Actor->formID, Now);
+
+		// A time in the past by less than the cooldown is the same meal
+		if (!IsNew && Now >= Entry->second && Now - Entry->second < AnimServingCooldown) {
+			return;
+		}
+
+		Entry->second = Now;
+		PendingServings[a_Actor->formID] += 1.0f;
+		logger::info("[FeastAnim] counted a serving for {:08X}", a_Actor->formID);
 	}
 
 	void GameModeManager::GameMode(Actor* actor)  {
